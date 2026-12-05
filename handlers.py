@@ -25,6 +25,7 @@ from memory import (
 from ai import generate_response
 from homework import process_homework
 from apps import smart_game_search, format_app_results
+from image_handler import create_user_image, download_image
 from document_handler import create_user_document
 from utils import split_text
 
@@ -148,8 +149,9 @@ async def images_menu(callback: CallbackQuery):
     user_modes[callback.from_user.id] = "images"
 
     await callback.message.answer(
-        "🎨 Генерация изображений пока не подключена.\n"
-        "Сначала необходимо настроить API генерации."
+        "🎨 Опиши изображение, которое хочешь создать.\n\n"
+        "Например: «Футуристический город в космосе, "
+        "неоновые фиолетовые здания»."
     )
     await callback.answer()
 
@@ -159,8 +161,7 @@ async def documents_menu(callback: CallbackQuery):
     user_modes[callback.from_user.id] = "documents"
 
     await callback.message.answer(
-        "📄 Опиши документ, который нужно создать.\n\n"
-        "Например: «Сделай доклад о космосе на 2 страницы»."
+        "📄 Опиши документ, который нужно создать."
     )
     await callback.answer()
 
@@ -261,7 +262,9 @@ async def photo_handler(message: Message):
         image_bytes = downloaded.read()
 
         if len(image_bytes) > 10 * 1024 * 1024:
-            await status.edit_text("Фотография слишком большая. Максимум — 10 МБ.")
+            await status.edit_text(
+                "Фотография слишком большая. Максимум — 10 МБ."
+            )
             return
 
         model_id = await get_selected_model(user_id)
@@ -302,6 +305,33 @@ async def text_handler(message: Message):
             await message.answer("Напиши, что именно нужно запомнить.")
         return
 
+    if mode == "images":
+        status = await message.answer("🎨 Создаю изображение...")
+
+        try:
+            result = await create_user_image(user_text)
+
+            if not result.get("success"):
+                await status.edit_text(result.get("error", "Не удалось создать изображение."))
+                return
+
+            image_bytes = await download_image(result.get("url"))
+
+            if not image_bytes:
+                await status.edit_text("Не удалось загрузить готовое изображение.")
+                return
+
+            await status.delete()
+            await message.answer_photo(
+                photo=image_bytes,
+                caption="👑 AI 914 — твоё изображение готово!",
+            )
+
+        except Exception:
+            await status.edit_text("Ошибка генерации изображения.")
+
+        return
+
     if mode == "apps":
         status = await message.answer("🔎 Ищу подходящие варианты...")
 
@@ -316,10 +346,7 @@ async def text_handler(message: Message):
             )
 
             await status.delete()
-            await send_long_message(
-                message,
-                format_app_results(result),
-            )
+            await send_long_message(message, format_app_results(result))
 
         except Exception:
             await status.edit_text("Не удалось выполнить поиск. Попробуй ещё раз.")
@@ -361,7 +388,6 @@ async def text_handler(message: Message):
                 return
 
             await status.delete()
-
             await message.answer_document(
                 FSInputFile(result["path"], filename=result["filename"]),
                 caption="👑 Твой документ готов!",
