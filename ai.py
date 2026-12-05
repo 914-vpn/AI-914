@@ -11,17 +11,12 @@ from models import get_model
 
 SYSTEM_PROMPT = """
 Ты — AI 914, универсальный ИИ-помощник.
+Твой слоган: ALL AI. ONE PLACE.
 
-Твой девиз: ALL AI. ONE PLACE.
-
-Правила:
-- Отвечай понятно и полезно.
-- Используй язык пользователя.
-- Объясняй сложные темы простыми словами.
-- Помогай с программированием.
-- В школьных заданиях показывай решение по шагам.
-- Не придумывай факты, если не знаешь ответ.
-- Сохраняй дружелюбный и уважительный тон.
+Отвечай понятно, полезно и дружелюбно.
+Используй язык пользователя.
+Если не знаешь ответ, честно скажи об этом.
+Не выдумывай факты.
 """
 
 
@@ -31,55 +26,61 @@ async def generate_response(
     image_base64=None,
 ):
     if not OPENROUTER_API_KEY:
-        return "ИИ пока не подключён. Не настроен API-ключ."
+        return "Ошибка: API-ключ OpenRouter не настроен."
 
-    model_info = get_model(model_id)
+    model_data = get_model(model_id)
 
-    if not model_info:
-        return "Выбранная модель не найдена."
+    if not model_data or not model_data.get("enabled"):
+        return "Выбранная модель недоступна."
 
-    if not model_info["enabled"]:
-        return "Эта модель пока не подключена."
+    model_name = model_data["model"]
 
-    if image_base64 and not model_info.get("vision", False):
-        return "Выбранная модель не поддерживает анализ изображений."
-
-    conversation = [
-        {"role": "system", "content": SYSTEM_PROMPT}
+    prepared_messages = [
+        {
+            "role": "system",
+            "content": SYSTEM_PROMPT,
+        }
     ]
 
-    conversation.extend(messages)
+    for message in messages:
+        prepared_messages.append(message.copy())
 
-    if image_base64 and conversation:
-        last_message = conversation[-1]
+    if image_base64:
+        if not model_data.get("vision"):
+            return "Эта модель не поддерживает анализ изображений."
 
-        if last_message["role"] == "user":
-            text = last_message["content"]
+        if not prepared_messages:
+            return "Не удалось подготовить изображение."
 
-            last_message["content"] = [
-                {
-                    "type": "text",
-                    "text": text,
+        last_message = prepared_messages[-1]
+
+        if last_message["role"] != "user":
+            return "Изображение должно быть частью сообщения пользователя."
+
+        last_message["content"] = [
+            {
+                "type": "text",
+                "text": last_message.get("content", ""),
+            },
+            {
+                "type": "image_url",
+                "image_url": {
+                    "url": image_base64
                 },
-                {
-                    "type": "image_url",
-                    "image_url": {
-                        "url": (
-                            "data:image/jpeg;base64,"
-                            + image_base64
-                        )
-                    },
-                },
-            ]
+            },
+        ]
 
     payload = {
-        "model": model_info["model"],
-        "messages": conversation,
+        "model": model_name,
+        "messages": prepared_messages,
+        "temperature": 0.7,
     }
 
     headers = {
         "Authorization": f"Bearer {OPENROUTER_API_KEY}",
         "Content-Type": "application/json",
+        "HTTP-Referer": "https://github.com/914-vpn/AI-914",
+        "X-Title": "AI 914",
     }
 
     timeout = aiohttp.ClientTimeout(total=REQUEST_TIMEOUT)
@@ -88,40 +89,40 @@ async def generate_response(
         async with aiohttp.ClientSession(timeout=timeout) as session:
             async with session.post(
                 OPENROUTER_API_URL,
-                json=payload,
                 headers=headers,
+                json=payload,
             ) as response:
 
-                data = await response.json()
-
                 if response.status != 200:
-                    error = data.get("error", {}).get(
-                        "message",
-                        "Неизвестная ошибка API",
+                    error_text = await response.text()
+                    return (
+                        f"Ошибка ИИ (код {response.status}).\n"
+                        f"{error_text[:500]}"
                     )
-                    return f"Ошибка подключения к ИИ: {error}"
+
+                data = await response.json()
 
                 choices = data.get("choices", [])
 
                 if not choices:
-                    return "Модель не вернула ответ."
+                    return "ИИ не вернул ответ. Попробуй ещё раз."
 
-                answer = choices[0]["message"]["content"]
+                content = choices[0]["message"].get("content", "")
 
-                if isinstance(answer, list):
-                    answer = "\n".join(
+                if isinstance(content, list):
+                    content = "\n".join(
                         item.get("text", "")
-                        for item in answer
-                        if item.get("type") == "text"
+                        for item in content
+                        if isinstance(item, dict)
                     )
 
-                return answer or "Пустой ответ от модели."
+                return content or "ИИ вернул пустой ответ."
 
     except aiohttp.ClientError:
         return "Не удалось подключиться к серверу ИИ."
 
     except TimeoutError:
-        return "Время ожидания ответа истекло."
+        return "Сервер ИИ слишком долго отвечает. Попробуй ещё раз."
 
-    except Exception as error:
-        return f"Произошла ошибка: {error}"
+    except (KeyError, ValueError, TypeError):
+        return "Получен неправильный ответ от сервера ИИ."
