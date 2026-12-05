@@ -1,51 +1,58 @@
 
 import json
-from urllib.parse import quote
-
 from ai import generate_response
 
 
-async def find_similar_games(description, model_id="gemini", limit=5):
+async def find_similar_games(
+    description,
+    model_id="gemini",
+    limit=5,
+):
+    if not description or not description.strip():
+        return []
+
     prompt = f"""
-Пользователь описывает игру, которую хочет найти:
+Ты — эксперт по видеоиграм и мобильным приложениям.
 
-{description}
+Пользователь ищет игру или приложение по описанию:
 
-Подбери {limit} игр, максимально похожих на описание.
+{description.strip()}
 
-Верни результат строго в формате JSON:
+Подбери до {limit} реально существующих игр,
+которые максимально соответствуют описанию.
+
+Если точную игру определить невозможно,
+предложи несколько наиболее похожих вариантов.
+
+Верни только корректный JSON без Markdown и пояснений:
+
 {{
-    "games": [
-        {{
-            "name": "Название игры",
-            "genre": "Жанр",
-            "description": "Краткое описание",
-            "similarity": "Почему подходит"
-        }}
-    ]
+  "games": [
+    {{
+      "name": "Название",
+      "genre": "Жанр",
+      "description": "Краткое описание",
+      "similarity": "Почему подходит"
+    }}
+  ]
 }}
 
-Правила:
-- Используй реальные существующие игры.
-- Не придумывай названия.
-- Предлагай разные варианты.
-- Если точного совпадения нет, предложи похожие игры.
-- Не утверждай, что игра доступна на конкретной платформе,
-  если это неизвестно.
-- Верни только JSON без Markdown.
+Не придумывай несуществующие игры.
+Не добавляй вымышленные ссылки и названия.
 """
 
-    messages = [
-        {
-            "role": "user",
-            "content": prompt,
-        }
-    ]
-
     answer = await generate_response(
-        messages=messages,
+        messages=[
+            {
+                "role": "user",
+                "content": prompt,
+            }
+        ],
         model_id=model_id,
     )
+
+    if not answer or answer.startswith("Ошибка"):
+        return []
 
     try:
         cleaned = answer.strip()
@@ -57,27 +64,30 @@ async def find_similar_games(description, model_id="gemini", limit=5):
         data = json.loads(cleaned)
         games = data.get("games", [])
 
+        if not isinstance(games, list):
+            return []
+
         results = []
 
         for game in games[:limit]:
-            name = game.get("name", "").strip()
+            if not isinstance(game, dict):
+                continue
 
-            if not name:
+            name = game.get("name", "")
+
+            if not isinstance(name, str) or not name.strip():
                 continue
 
             results.append({
-                "name": name,
-                "genre": game.get("genre", "Не указан"),
-                "description": game.get("description", ""),
-                "similarity": game.get("similarity", ""),
-                "android_url": (
-                    "https://play.google.com/store/search?q="
-                    + quote(name)
-                    + "&c=apps"
+                "name": name.strip(),
+                "genre": str(
+                    game.get("genre", "Не указан")
                 ),
-                "iphone_url": (
-                    "https://apps.apple.com/search?term="
-                    + quote(name)
+                "description": str(
+                    game.get("description", "")
+                ),
+                "similarity": str(
+                    game.get("similarity", "")
                 ),
             })
 
@@ -89,26 +99,16 @@ async def find_similar_games(description, model_id="gemini", limit=5):
 
 def format_game_results(games):
     if not games:
-        return (
-            "Не удалось сформировать список игр. "
-            "Попробуй описать игру подробнее."
-        )
+        return "Не удалось найти подходящие игры."
 
-    text = "🎮 AI 914 — ПОХОЖИЕ ИГРЫ\n\n"
+    result = "🎮 Найденные игры:\n\n"
 
     for index, game in enumerate(games, start=1):
-        text += (
+        result += (
             f"{index}. {game['name']}\n"
-            f"🎯 Жанр: {game['genre']}\n"
-            f"📝 {game['description']}\n"
-            f"💡 Почему подходит: {game['similarity']}\n"
-            f"📱 Android: {game['android_url']}\n"
-            f"🍎 iPhone: {game['iphone_url']}\n\n"
+            f"Жанр: {game['genre']}\n"
+            f"{game['description']}\n\n"
         )
 
-    text += (
-        "Примечание: ссылки ведут на поиск в магазинах. "
-        "Проверь совместимость и доступность игры в своём регионе."
-    )
+    return result
 
-    return text
