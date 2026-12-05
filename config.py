@@ -15,31 +15,27 @@ OPENROUTER_API_URL = (
 )
 
 DEFAULT_MODEL = os.getenv(
-    "DEFAULT_MODEL",
-    "chatgpt",
+    "DEFAULT_MODEL", "chatgpt"
 ).strip()
 
 DATABASE_PATH = os.getenv(
-    "DATABASE_PATH",
-    "ai914.db",
+    "DATABASE_PATH", "ai914.db"
 ).strip()
 
 IMAGE_API_KEY = os.getenv(
-    "IMAGE_API_KEY",
-    "",
+    "IMAGE_API_KEY", ""
 ).strip()
 
 IMAGE_API_URL = os.getenv(
-    "IMAGE_API_URL",
-    "",
+    "IMAGE_API_URL", ""
 ).strip()
 
 BOT_NAME = "AI 914"
 BOT_TAGLINE = "ALL AI. ONE PLACE."
 
 MAX_MESSAGE_LENGTH = 4000
-REQUEST_TIMEOUT = 90
 MAX_IMAGE_SIZE_MB = 10
+REQUEST_TIMEOUT = 90
 
 AI_PROVIDERS = {
     "openrouter": {
