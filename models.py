@@ -1,7 +1,7 @@
 
 MODELS = {
     "chatgpt": {
-        "name": "ChatGPT",
+        "name": "GPT (OpenRouter)",
         "model": "openai/gpt-oss-20b:free",
         "enabled": True,
         "vision": False,
@@ -47,7 +47,11 @@ def get_available_models():
 
 def get_model_name(model_id):
     model = get_model(model_id)
-    return model["name"] if model else "Неизвестная модель"
+
+    if model:
+        return model["name"]
+
+    return "Неизвестная модель"
 
 
 def get_model_ids():
@@ -56,4 +60,5 @@ def get_model_ids():
 
 def is_model_enabled(model_id):
     model = get_model(model_id)
+
     return bool(model and model["enabled"])
