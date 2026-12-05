@@ -1,39 +1,46 @@
+
 import os
 from dotenv import load_dotenv
 
 load_dotenv()
 
-# Telegram
-TELEGRAM_TOKEN = os.getenv("TELEGRAM_TOKEN", "")
+TELEGRAM_TOKEN = os.getenv("TELEGRAM_TOKEN", "").strip()
 
-# AI provider
-OPENROUTER_API_KEY = os.getenv("OPENROUTER_API_KEY", "")
-OPENROUTER_API_URL = "https://openrouter.ai/api/v1/chat/completions"
+OPENROUTER_API_KEY = os.getenv(
+    "OPENROUTER_API_KEY", ""
+).strip()
 
-# Default AI model
+OPENROUTER_API_URL = (
+    "https://openrouter.ai/api/v1/chat/completions"
+)
+
 DEFAULT_MODEL = os.getenv(
     "DEFAULT_MODEL",
-    "openrouter/free"
-)
+    "chatgpt",
+).strip()
 
-# Database
 DATABASE_PATH = os.getenv(
     "DATABASE_PATH",
-    "ai914.db"
-)
+    "ai914.db",
+).strip()
 
-# Bot information
+IMAGE_API_KEY = os.getenv(
+    "IMAGE_API_KEY",
+    "",
+).strip()
+
+IMAGE_API_URL = os.getenv(
+    "IMAGE_API_URL",
+    "",
+).strip()
+
 BOT_NAME = "AI 914"
 BOT_TAGLINE = "ALL AI. ONE PLACE."
 
-# Limits
 MAX_MESSAGE_LENGTH = 4000
 REQUEST_TIMEOUT = 90
-
-# Image settings
 MAX_IMAGE_SIZE_MB = 10
 
-# Available model providers
 AI_PROVIDERS = {
     "openrouter": {
         "name": "OpenRouter",
