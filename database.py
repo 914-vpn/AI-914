@@ -1,5 +1,6 @@
 
 import aiosqlite
+
 from config import DATABASE_PATH
 
 
@@ -10,7 +11,7 @@ async def init_database():
                 user_id INTEGER PRIMARY KEY,
                 username TEXT,
                 first_name TEXT,
-                selected_model TEXT DEFAULT 'openrouter/free',
+                selected_model TEXT DEFAULT 'chatgpt',
                 created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
             )
         """)
