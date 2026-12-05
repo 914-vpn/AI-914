@@ -2,11 +2,12 @@
 import base64
 
 from ai import generate_response
+from models import get_available_models
 
 
 HOMEWORK_MODES = {
     "solve": "Реши задание полностью и объясни каждый шаг.",
-    "explain": "Объясни, как решать такое задание. Не ограничивайся ответом.",
+    "explain": "Объясни способ решения, не выдавая только готовый ответ.",
     "check": "Проверь решение пользователя, найди ошибки и объясни исправления.",
 }
 
@@ -15,11 +16,9 @@ SUBJECTS = [
     "Алгебра",
     "Геометрия",
     "Русский язык",
-    "Литература",
     "Английский язык",
     "История",
     "Биология",
-    "География",
     "Физика",
     "Химия",
     "Информатика",
@@ -37,31 +36,36 @@ async def process_homework(
     if mode not in HOMEWORK_MODES:
         mode = "solve"
 
-    instruction = HOMEWORK_MODES[mode]
-
-    prompt = f"""
-Ты — учебный помощник AI 914.
-
-Предмет: {subject}
-
-Задание:
-{question or "Пользователь отправил фотографию задания."}
-
-Инструкция:
-{instruction}
-
-Правила:
-1. Отвечай на русском языке.
-2. Объясняй простыми словами.
-3. Показывай ход решения.
-4. Не придумывай условия задания.
-5. Если фотография нечёткая, попроси прислать её ещё раз.
-6. В конце выдели итоговый ответ.
-"""
+    prompt = (
+        f"Предмет: {subject}\n"
+        f"Режим: {HOMEWORK_MODES[mode]}\n\n"
+        f"Задание:\n{question}\n\n"
+        "Объясняй понятным языком, последовательно и без "
+        "пропуска важных шагов. Если данных недостаточно, "
+        "скажи об этом. Не выдумывай условие задания."
+    )
 
     image_data = None
 
     if image_bytes:
+        if len(image_bytes) > 10 * 1024 * 1024:
+            return "Фотография слишком большая. Максимум — 10 МБ."
+
+        available = get_available_models()
+
+        if not available.get(model_id, {}).get("vision"):
+            model_id = next(
+                (
+                    key
+                    for key, value in available.items()
+                    if value.get("vision")
+                ),
+                None,
+            )
+
+        if not model_id:
+            return "Сейчас нет доступной модели для анализа фотографий."
+
         encoded = base64.b64encode(image_bytes).decode("utf-8")
         image_data = f"data:image/jpeg;base64,{encoded}"
 
@@ -85,3 +89,4 @@ def get_homework_modes():
 
 def get_subjects():
     return SUBJECTS
+
