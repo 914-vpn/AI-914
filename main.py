@@ -10,31 +10,34 @@ from handlers import router
 
 
 async def main():
-    logging.basicConfig(
-        level=logging.INFO,
-        format="%(asctime)s - %(levelname)s - %(message)s",
-    )
-
     if not TELEGRAM_TOKEN:
         raise RuntimeError(
-            "Не найден TELEGRAM_TOKEN. "
+            "Не задан TELEGRAM_TOKEN. "
             "Добавь его в переменные окружения."
         )
+
+    logging.basicConfig(
+        level=logging.INFO,
+        format="%(asctime)s | %(levelname)s | %(message)s",
+    )
 
     await init_database()
 
     bot = Bot(token=TELEGRAM_TOKEN)
-    dp = Dispatcher()
+    dispatcher = Dispatcher()
 
-    dp.include_router(router)
-
-    logging.info("AI 914 запускается...")
+    dispatcher.include_router(router)
 
     try:
-        await dp.start_polling(bot)
+        logging.info("AI 914 запускается...")
+        await dispatcher.start_polling(bot)
+
     finally:
         await bot.session.close()
 
 
 if __name__ == "__main__":
-    asyncio.run(main())
+    try:
+        asyncio.run(main())
+    except KeyboardInterrupt:
+        logging.info("AI 914 остановлен.")
