@@ -62,12 +62,11 @@ async def build_context(user_id, limit=20):
             ),
         })
 
-    context.extend(
-        {
-            "role": role,
-            "content": content,
-        }
-        for role, content in history
-    )
+    for role, content in history:
+        if role in ("user", "assistant"):
+            context.append({
+                "role": role,
+                "content": content,
+            })
 
     return context
