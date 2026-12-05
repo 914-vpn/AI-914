@@ -4,36 +4,46 @@ from urllib.parse import quote
 from game_search import find_similar_games
 
 
-async def smart_game_search(query, platform="all"):
+async def smart_game_search(
+    query,
+    platform="all",
+    model_id="gemini",
+):
     if not query or not query.strip():
         return []
 
     games = await find_similar_games(
         description=query.strip(),
+        model_id=model_id,
         limit=5,
     )
 
     results = []
 
     for game in games:
+        name = game.get("name", "").strip()
+
+        if not name:
+            continue
+
         item = {
-            "name": game["name"],
-            "genre": game["genre"],
-            "description": game["description"],
-            "similarity": game["similarity"],
+            "name": name,
+            "genre": game.get("genre", "Не указан"),
+            "description": game.get("description", ""),
+            "similarity": game.get("similarity", ""),
         }
 
         if platform in ("all", "android"):
             item["android_url"] = (
                 "https://play.google.com/store/search?q="
-                + quote(game["name"])
+                + quote(name)
                 + "&c=apps"
             )
 
         if platform in ("all", "iphone"):
             item["iphone_url"] = (
                 "https://apps.apple.com/search?term="
-                + quote(game["name"])
+                + quote(name)
             )
 
         results.append(item)
@@ -48,7 +58,7 @@ def format_app_results(games):
             "Попробуй описать игру подробнее."
         )
 
-    result = "👑 AI 914 — ПОИСК ИГР\n\n"
+    result = "👑 AI 914 — ПОИСК ИГР И ПРИЛОЖЕНИЙ\n\n"
 
     for index, game in enumerate(games, start=1):
         result += (
@@ -73,7 +83,7 @@ def format_app_results(games):
 
     result += (
         "ℹ️ Ссылки ведут на поиск в магазинах. "
-        "Проверь доступность игры в своём регионе."
+        "Проверь доступность приложения в своём регионе."
     )
 
     return result
