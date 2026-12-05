@@ -1,13 +1,10 @@
 
-import os
 import aiohttp
 
-
-IMAGE_API_KEY = os.getenv("IMAGE_API_KEY", "")
-
-IMAGE_API_URL = os.getenv(
-    "IMAGE_API_URL",
-    ""
+from config import (
+    IMAGE_API_KEY,
+    IMAGE_API_URL,
+    REQUEST_TIMEOUT,
 )
 
 
@@ -16,13 +13,31 @@ async def generate_image(prompt, width=1024, height=1024):
         return {
             "success": False,
             "error": (
-                "Генерация изображений пока не подключена. "
-                "Нужно настроить бесплатный или доступный API."
+                "Генерация изображений пока не настроена. "
+                "Необходимо подключить сервис генерации."
             ),
         }
 
+    if not prompt or not prompt.strip():
+        return {
+            "success": False,
+            "error": "Напиши описание изображения.",
+        }
+
+    if not (256 <= width <= 2048):
+        return {
+            "success": False,
+            "error": "Недопустимая ширина изображения.",
+        }
+
+    if not (256 <= height <= 2048):
+        return {
+            "success": False,
+            "error": "Недопустимая высота изображения.",
+        }
+
     payload = {
-        "prompt": prompt,
+        "prompt": prompt.strip(),
         "width": width,
         "height": height,
     }
@@ -32,33 +47,52 @@ async def generate_image(prompt, width=1024, height=1024):
         "Content-Type": "application/json",
     }
 
-    timeout = aiohttp.ClientTimeout(total=120)
+    timeout = aiohttp.ClientTimeout(total=REQUEST_TIMEOUT)
 
     try:
-        async with aiohttp.ClientSession(timeout=timeout) as session:
+        async with aiohttp.ClientSession(
+            timeout=timeout
+        ) as session:
             async with session.post(
                 IMAGE_API_URL,
-                json=payload,
                 headers=headers,
+                json=payload,
             ) as response:
 
                 if response.status not in (200, 201):
                     return {
                         "success": False,
-                        "error": f"Ошибка сервиса: {response.status}",
+                        "error": (
+                            "Сервис генерации вернул ошибку: "
+                            f"{response.status}"
+                        ),
                     }
 
                 data = await response.json()
 
                 image_url = (
-                    data.get("image_url")
-                    or data.get("url")
+                    data.get("url")
+                    or data.get("image_url")
                 )
+
+                if not image_url and data.get("data"):
+                    first = data["data"][0]
+
+                    if isinstance(first, dict):
+                        image_url = first.get("url")
 
                 if not image_url:
                     return {
                         "success": False,
-                        "error": "Сервис не вернул ссылку на изображение.",
+                        "error": "Сервис не вернул изображение.",
+                    }
+
+                if not image_url.startswith(
+                    ("https://", "http://")
+                ):
+                    return {
+                        "success": False,
+                        "error": "Сервис вернул неправильную ссылку.",
                     }
 
                 return {
@@ -66,8 +100,14 @@ async def generate_image(prompt, width=1024, height=1024):
                     "url": image_url,
                 }
 
-    except Exception as error:
+    except aiohttp.ClientError:
         return {
             "success": False,
-            "error": str(error),
+            "error": "Не удалось подключиться к сервису изображений.",
+        }
+
+    except (ValueError, TypeError, KeyError):
+        return {
+            "success": False,
+            "error": "Сервис вернул неправильный ответ.",
         }
