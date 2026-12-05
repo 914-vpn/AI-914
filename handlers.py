@@ -1,4 +1,7 @@
 
+import json
+import re
+
 from aiogram import Router, F
 from aiogram.filters import CommandStart, Command
 from aiogram.types import Message, CallbackQuery, FSInputFile
@@ -26,7 +29,10 @@ from ai import generate_response
 from homework import process_homework
 from apps import smart_game_search, format_app_results
 from image_handler import create_user_image, download_image
-from document_handler import create_user_document
+from document_handler import (
+    create_user_document,
+    create_user_presentation,
+)
 from utils import split_text
 
 router = Router()
@@ -53,6 +59,78 @@ async def get_selected_model(user_id):
         model_id = "chatgpt"
 
     return model_id
+
+
+def extract_json(text):
+    text = text.strip()
+
+    if text.startswith("```"):
+        text = text.split("\n", 1)[-1]
+        text = text.rsplit("```", 1)[0]
+
+    return json.loads(text)
+
+
+async def generate_presentation(user_text, model_id):
+    prompt = f"""
+Создай качественную презентацию PowerPoint по запросу:
+
+{user_text}
+
+Подготовь от 5 до 10 содержательных слайдов.
+Первый слайд должен быть титульным.
+Последний слайд должен содержать выводы.
+
+Верни только JSON следующего формата:
+
+{{
+  "slides": [
+    {{
+      "title": "Название слайда",
+      "content": "Текст слайда"
+    }}
+  ]
+}}
+
+Не используй Markdown.
+Не добавляй текст за пределами JSON.
+"""
+
+    answer = await generate_response(
+        messages=[
+            {
+                "role": "user",
+                "content": prompt,
+            }
+        ],
+        model_id=model_id,
+    )
+
+    if not answer or answer.startswith("Ошибка"):
+        return None
+
+    try:
+        data = extract_json(answer)
+        slides = data.get("slides")
+
+        if not isinstance(slides, list):
+            return None
+
+        slides = [
+            slide
+            for slide in slides
+            if isinstance(slide, dict)
+            and isinstance(slide.get("title"), str)
+            and isinstance(slide.get("content"), str)
+        ]
+
+        if not 1 <= len(slides) <= 20:
+            return None
+
+        return slides
+
+    except (ValueError, TypeError, AttributeError):
+        return None
 
 
 @router.message(CommandStart())
@@ -101,7 +179,11 @@ async def memory_handler(message: Message):
         return
 
     result = "\n".join(f"• {item}" for item in memories)
-    await send_long_message(message, "🧠 Твоя память:\n\n" + result)
+
+    await send_long_message(
+        message,
+        "🧠 Твоя память:\n\n" + result,
+    )
 
 
 @router.message(Command("forget"))
@@ -119,6 +201,7 @@ async def clear_handler(message: Message):
 @router.callback_query(F.data == "menu_chat")
 async def chat_menu(callback: CallbackQuery):
     user_modes[callback.from_user.id] = "chat"
+
     await callback.message.answer("🤖 Напиши свой вопрос.")
     await callback.answer()
 
@@ -129,6 +212,7 @@ async def homework_menu_handler(callback: CallbackQuery):
         "Выбери режим домашнего задания:",
         reply_markup=homework_menu(),
     )
+
     await callback.answer()
 
 
@@ -141,6 +225,7 @@ async def homework_mode_handler(callback: CallbackQuery):
     await callback.message.answer(
         "Отправь фотографию задания или напиши его текстом."
     )
+
     await callback.answer()
 
 
@@ -151,6 +236,7 @@ async def images_menu(callback: CallbackQuery):
     await callback.message.answer(
         "🎨 Опиши изображение, которое хочешь создать."
     )
+
     await callback.answer()
 
 
@@ -159,8 +245,10 @@ async def documents_menu(callback: CallbackQuery):
     user_modes[callback.from_user.id] = "documents"
 
     await callback.message.answer(
-        "📄 Опиши документ, который нужно создать."
+        "📄 Напиши, что нужно создать.\n\n"
+        "Можно заказать документ или презентацию PowerPoint."
     )
+
     await callback.answer()
 
 
@@ -170,6 +258,7 @@ async def apps_menu(callback: CallbackQuery):
         "На какой платформе ищем игры и приложения?",
         reply_markup=platform_menu(),
     )
+
     await callback.answer()
 
 
@@ -181,6 +270,7 @@ async def memory_menu(callback: CallbackQuery):
         await callback.message.answer("🧠 Твоя память пока пуста.")
     else:
         result = "\n".join(f"• {item}" for item in memories)
+
         await send_long_message(
             callback.message,
             "🧠 Твоя память:\n\n" + result,
@@ -197,6 +287,7 @@ async def settings_menu(callback: CallbackQuery):
         "Очистка истории: /clear\n"
         "Очистка памяти: /forget"
     )
+
     await callback.answer()
 
 
@@ -206,7 +297,10 @@ async def choose_model(callback: CallbackQuery):
     models = get_available_models()
 
     if model_id not in models:
-        await callback.answer("Модель недоступна.", show_alert=True)
+        await callback.answer(
+            "Модель недоступна.",
+            show_alert=True,
+        )
         return
 
     await save_user(
@@ -238,6 +332,7 @@ async def choose_platform(callback: CallbackQuery):
     await callback.message.answer(
         "Теперь напиши название игры или опиши её своими словами."
     )
+
     await callback.answer()
 
 
@@ -302,6 +397,7 @@ async def text_handler(message: Message):
             await message.answer("🧠 Сохранил в твою память.")
         else:
             await message.answer("Напиши, что именно нужно запомнить.")
+
         return
 
     if mode == "images":
@@ -328,6 +424,7 @@ async def text_handler(message: Message):
                 photo=image_bytes,
                 caption="👑 AI 914 — твоё изображение готово!",
             )
+
             await status.delete()
 
         except Exception:
@@ -351,6 +448,7 @@ async def text_handler(message: Message):
                 message,
                 format_app_results(result),
             )
+
             await status.delete()
 
         except Exception:
@@ -361,36 +459,59 @@ async def text_handler(message: Message):
         return
 
     if mode == "documents":
-        status = await message.answer("📄 Подготавливаю документ...")
+        status = await message.answer("📄 Подготавливаю файл...")
 
         try:
             model_id = await get_selected_model(user_id)
 
-            content = await generate_response(
-                messages=[
-                    {
-                        "role": "user",
-                        "content": (
-                            "Подготовь готовый документ по запросу. "
-                            "Пиши структурированно, с заголовками.\n\n"
-                            + user_text
-                        ),
-                    }
-                ],
-                model_id=model_id,
+            is_presentation = bool(
+                re.search(r"презентац|powerpoint|pptx", user_text, re.I)
             )
 
-            if not content or content.startswith("Ошибка"):
-                await status.edit_text(
-                    content or "Не удалось подготовить текст."
+            if is_presentation:
+                slides = await generate_presentation(
+                    user_text,
+                    model_id,
                 )
-                return
 
-            result = create_user_document(
-                title="AI_914_document",
-                content=content,
-                file_type="docx",
-            )
+                if not slides:
+                    await status.edit_text(
+                        "Не удалось подготовить структуру презентации. "
+                        "Попробуй уточнить тему."
+                    )
+                    return
+
+                result = create_user_presentation(
+                    title="AI_914_presentation",
+                    slides=slides,
+                )
+
+            else:
+                content = await generate_response(
+                    messages=[
+                        {
+                            "role": "user",
+                            "content": (
+                                "Подготовь готовый документ по запросу. "
+                                "Пиши структурированно, с заголовками.\n\n"
+                                + user_text
+                            ),
+                        }
+                    ],
+                    model_id=model_id,
+                )
+
+                if not content or content.startswith("Ошибка"):
+                    await status.edit_text(
+                        content or "Не удалось подготовить текст."
+                    )
+                    return
+
+                result = create_user_document(
+                    title="AI_914_document",
+                    content=content,
+                    file_type="docx",
+                )
 
             if not result["success"]:
                 await status.edit_text(result["error"])
@@ -401,13 +522,18 @@ async def text_handler(message: Message):
                     result["path"],
                     filename=result["filename"],
                 ),
-                caption="👑 Твой документ готов!",
+                caption=(
+                    "👑 Твоя презентация готова!"
+                    if is_presentation
+                    else "👑 Твой документ готов!"
+                ),
             )
+
             await status.delete()
 
         except Exception:
             await status.edit_text(
-                "Не удалось создать документ. Попробуй ещё раз."
+                "Не удалось создать файл. Попробуй ещё раз."
             )
 
         return
@@ -423,8 +549,10 @@ async def text_handler(message: Message):
                 mode=mode.split(":")[1],
                 model_id=model_id,
             )
+
         else:
             history = await build_context(user_id)
+
             history.append({
                 "role": "user",
                 "content": user_text,
