@@ -70,14 +70,10 @@ def format_app_results(games):
         )
 
         if game.get("android_url"):
-            result += (
-                f"🤖 Android: {game['android_url']}\n"
-            )
+            result += f"🤖 Android: {game['android_url']}\n"
 
         if game.get("iphone_url"):
-            result += (
-                f"🍎 iPhone: {game['iphone_url']}\n"
-            )
+            result += f"🍎 iPhone: {game['iphone_url']}\n"
 
         result += "\n"
 
