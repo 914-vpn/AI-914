@@ -3,7 +3,13 @@ from aiogram import Router, F
 from aiogram.filters import CommandStart, Command
 from aiogram.types import Message, CallbackQuery
 
-from keyboards import main_menu, model_menu, homework_menu
+from keyboards import (
+    main_menu,
+    model_menu,
+    homework_menu,
+    platform_menu,
+)
+
 from models import get_available_models
 from database import save_user, set_model, get_user
 from memory import (
@@ -38,7 +44,6 @@ async def get_selected_model(user_id):
     user = await get_user(user_id)
 
     model_id = user[3] if user else "chatgpt"
-
     models = get_available_models()
 
     if model_id not in models:
@@ -93,11 +98,7 @@ async def memory_handler(message: Message):
         return
 
     result = "\n".join(f"• {item}" for item in memories)
-
-    await send_long_message(
-        message,
-        "🧠 Твоя память:\n\n" + result,
-    )
+    await send_long_message(message, "🧠 Твоя память:\n\n" + result)
 
 
 @router.message(Command("forget"))
@@ -131,25 +132,30 @@ async def homework_menu_handler(callback: CallbackQuery):
 @router.callback_query(F.data.startswith("hw_"))
 async def homework_mode_handler(callback: CallbackQuery):
     mode = callback.data.replace("hw_", "")
-
     user_modes[callback.from_user.id] = f"homework:{mode}"
 
     await callback.message.answer(
-        "Теперь отправь фотографию задания или напиши его текстом."
+        "Теперь отправь фотографию задания "
+        "или напиши его текстом."
     )
     await callback.answer()
 
 
 @router.callback_query(F.data == "menu_images")
 async def images_menu(callback: CallbackQuery):
+    user_modes[callback.from_user.id] = "images"
+
     await callback.message.answer(
-        "🎨 Генерация изображений пока не подключена."
+        "🎨 Генерация изображений пока не подключена. "
+        "Сначала необходимо настроить совместимый API."
     )
     await callback.answer()
 
 
 @router.callback_query(F.data == "menu_documents")
 async def documents_menu(callback: CallbackQuery):
+    user_modes[callback.from_user.id] = "documents"
+
     await callback.message.answer(
         "📄 Создание документов пока подключается."
     )
@@ -158,11 +164,9 @@ async def documents_menu(callback: CallbackQuery):
 
 @router.callback_query(F.data == "menu_apps")
 async def apps_menu(callback: CallbackQuery):
-    user_modes[callback.from_user.id] = "apps"
-
     await callback.message.answer(
-        "🔎 Опиши игру или приложение, которое ищешь.\n\n"
-        "Можно написать название или описать своими словами."
+        "На какой платформе ищем игры и приложения?",
+        reply_markup=platform_menu(),
     )
     await callback.answer()
 
@@ -175,7 +179,6 @@ async def memory_menu(callback: CallbackQuery):
         await callback.message.answer("🧠 Твоя память пока пуста.")
     else:
         result = "\n".join(f"• {item}" for item in memories)
-
         await send_long_message(
             callback.message,
             "🧠 Твоя память:\n\n" + result,
@@ -244,12 +247,12 @@ async def choose_platform(callback: CallbackQuery):
 @router.message(F.photo)
 async def photo_handler(message: Message):
     user_id = message.from_user.id
-    mode = user_modes.get(user_id, "homework:solve")
+    mode = user_modes.get(user_id, "chat")
 
     if not mode.startswith("homework:"):
         await message.answer(
-            "Фотографии сейчас принимаются в режиме домашки. "
-            "Открой раздел «Домашка»."
+            "Фотографии заданий принимаются в разделе «Домашка». "
+            "Сначала открой этот раздел."
         )
         return
 
@@ -258,11 +261,9 @@ async def photo_handler(message: Message):
     try:
         photo = message.photo[-1]
         file = await message.bot.get_file(photo.file_id)
-
         downloaded = await message.bot.download_file(
             file.file_path
         )
-
         image_bytes = downloaded.read()
 
         if len(image_bytes) > 10 * 1024 * 1024:
@@ -307,8 +308,9 @@ async def text_handler(message: Message):
             await remember(user_id, information)
             await message.answer("🧠 Сохранил в твою память.")
         else:
-            await message.answer("Напиши, что именно нужно запомнить.")
-
+            await message.answer(
+                "Напиши, что именно нужно запомнить."
+            )
         return
 
     if mode == "apps":
@@ -325,7 +327,6 @@ async def text_handler(message: Message):
             )
 
             await status.delete()
-
             await send_long_message(
                 message,
                 format_app_results(result),
@@ -351,7 +352,6 @@ async def text_handler(message: Message):
             )
         else:
             history = await build_context(user_id)
-
             history.append({
                 "role": "user",
                 "content": user_text,
