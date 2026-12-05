@@ -1,8 +1,8 @@
 
-from database import get_user, set_model
+from database import get_user, save_user, set_model
 from models import (
     get_available_models,
-    get_model_name,
+    is_model_enabled,
 )
 
 
@@ -10,34 +10,34 @@ async def get_user_settings(user_id):
     user = await get_user(user_id)
 
     if not user:
-        return {
-            "model": "chatgpt",
-            "model_name": "ChatGPT",
-        }
+        await save_user(user_id)
+        user = await get_user(user_id)
 
-    model_id = user[3]
+    selected_model = user[3] if user else "chatgpt"
+
+    if not is_model_enabled(selected_model):
+        selected_model = "chatgpt"
 
     return {
-        "model": model_id,
-        "model_name": get_model_name(model_id),
+        "model": selected_model,
     }
 
 
 async def change_user_model(user_id, model_id):
-    models = get_available_models()
+    if not is_model_enabled(model_id):
+        return {
+            "success": False,
+            "error": "Эта модель недоступна.",
+        }
 
-    if model_id not in models:
-        return False
-
+    await save_user(user_id)
     await set_model(user_id, model_id)
-    return True
+
+    return {
+        "success": True,
+        "model": model_id,
+    }
 
 
-def get_settings_menu_text(settings):
-    return (
-        "⚙️ НАСТРОЙКИ AI 914\n\n"
-        f"🤖 Текущая модель: {settings['model_name']}\n\n"
-        "Изменить модель можно командой /models\n"
-        "Очистить историю: /clear\n"
-        "Очистить память: /forget"
-    )
+def get_model_options():
+    return get_available_models()
