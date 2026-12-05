@@ -2,15 +2,18 @@
 import os
 import re
 
-from documents import (
-    create_document,
-    create_presentation,
-)
+from documents import create_document, create_presentation
 
 
 def safe_filename(title):
-    title = re.sub(r'[\\/:*?"<>|]', "", str(title or ""))
+    title = re.sub(
+        r'[\\/:*?"<>|]',
+        "",
+        str(title or "")
+    )
+
     title = title.strip().replace(" ", "_")
+
     return title[:60] or "AI_914_document"
 
 
@@ -21,6 +24,12 @@ def create_user_document(title, content, file_type="docx"):
         return {
             "success": False,
             "error": "Неподдерживаемый формат документа.",
+        }
+
+    if not isinstance(content, str) or not content.strip():
+        return {
+            "success": False,
+            "error": "Документ не может быть пустым.",
         }
 
     try:
@@ -52,8 +61,18 @@ def create_user_presentation(title, slides):
             "error": "В презентации должен быть хотя бы один слайд.",
         }
 
+    for slide in slides:
+        if not isinstance(slide, dict):
+            return {
+                "success": False,
+                "error": "Неправильный формат слайда.",
+            }
+
     try:
-        path = create_presentation(title, slides)
+        path = create_presentation(
+            title,
+            slides,
+        )
 
         return {
             "success": True,
