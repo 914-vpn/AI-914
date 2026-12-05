@@ -52,8 +52,8 @@ async def save_user(user_id, username=None, first_name=None):
             INSERT INTO users (user_id, username, first_name)
             VALUES (?, ?, ?)
             ON CONFLICT(user_id) DO UPDATE SET
-                username = excluded.username,
-                first_name = excluded.first_name
+                username = COALESCE(excluded.username, users.username),
+                first_name = COALESCE(excluded.first_name, users.first_name)
         """, (user_id, username, first_name))
 
         await db.commit()
@@ -63,7 +63,7 @@ async def get_user(user_id):
     async with aiosqlite.connect(DATABASE_PATH) as db:
         cursor = await db.execute(
             "SELECT * FROM users WHERE user_id = ?",
-            (user_id,),
+            (user_id,)
         )
         return await cursor.fetchone()
 
@@ -72,7 +72,7 @@ async def set_model(user_id, model):
     async with aiosqlite.connect(DATABASE_PATH) as db:
         await db.execute(
             "UPDATE users SET selected_model = ? WHERE user_id = ?",
-            (model, user_id),
+            (model, user_id)
         )
         await db.commit()
 
@@ -104,7 +104,7 @@ async def clear_history(user_id):
     async with aiosqlite.connect(DATABASE_PATH) as db:
         await db.execute(
             "DELETE FROM messages WHERE user_id = ?",
-            (user_id,),
+            (user_id,)
         )
         await db.commit()
 
@@ -136,6 +136,6 @@ async def clear_memories(user_id):
     async with aiosqlite.connect(DATABASE_PATH) as db:
         await db.execute(
             "DELETE FROM memories WHERE user_id = ?",
-            (user_id,),
+            (user_id,)
         )
         await db.commit()
