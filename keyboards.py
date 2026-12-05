@@ -1,8 +1,5 @@
 
-from aiogram.types import (
-    InlineKeyboardMarkup,
-    InlineKeyboardButton,
-)
+from aiogram.types import InlineKeyboardMarkup, InlineKeyboardButton
 
 
 def main_menu():
@@ -10,44 +7,42 @@ def main_menu():
         [
             InlineKeyboardButton(
                 text="🤖 ИИ-чат",
-                callback_data="menu_chat",
+                callback_data="menu_chat"
             ),
             InlineKeyboardButton(
                 text="📚 Домашка",
-                callback_data="menu_homework",
+                callback_data="menu_homework"
             ),
         ],
         [
             InlineKeyboardButton(
                 text="🎨 Изображения",
-                callback_data="menu_images",
+                callback_data="menu_images"
             ),
             InlineKeyboardButton(
                 text="📄 Документы",
-                callback_data="menu_documents",
+                callback_data="menu_documents"
             ),
         ],
         [
             InlineKeyboardButton(
                 text="🎮 Игры и приложения",
-                callback_data="menu_apps",
+                callback_data="menu_apps"
             ),
         ],
         [
             InlineKeyboardButton(
                 text="🧠 Память",
-                callback_data="menu_memory",
+                callback_data="menu_memory"
             ),
             InlineKeyboardButton(
                 text="⚙️ Настройки",
-                callback_data="menu_settings",
+                callback_data="menu_settings"
             ),
         ],
     ]
 
-    return InlineKeyboardMarkup(
-        inline_keyboard=keyboard
-    )
+    return InlineKeyboardMarkup(inline_keyboard=keyboard)
 
 
 def model_menu(models):
@@ -57,13 +52,11 @@ def model_menu(models):
         keyboard.append([
             InlineKeyboardButton(
                 text=f"🤖 {data['name']}",
-                callback_data=f"model_{model_id}",
+                callback_data=f"model_{model_id}"
             )
         ])
 
-    return InlineKeyboardMarkup(
-        inline_keyboard=keyboard
-    )
+    return InlineKeyboardMarkup(inline_keyboard=keyboard)
 
 
 def homework_menu():
@@ -71,26 +64,24 @@ def homework_menu():
         [
             InlineKeyboardButton(
                 text="✍️ Решить и объяснить",
-                callback_data="hw_solve",
+                callback_data="hw_solve"
             )
         ],
         [
             InlineKeyboardButton(
                 text="📖 Объяснить способ",
-                callback_data="hw_explain",
+                callback_data="hw_explain"
             )
         ],
         [
             InlineKeyboardButton(
                 text="✅ Проверить ответ",
-                callback_data="hw_check",
+                callback_data="hw_check"
             )
         ],
     ]
 
-    return InlineKeyboardMarkup(
-        inline_keyboard=keyboard
-    )
+    return InlineKeyboardMarkup(inline_keyboard=keyboard)
 
 
 def platform_menu():
@@ -98,23 +89,21 @@ def platform_menu():
         [
             InlineKeyboardButton(
                 text="🤖 Android",
-                callback_data="platform_android",
+                callback_data="platform_android"
             )
         ],
         [
             InlineKeyboardButton(
                 text="🍎 iPhone",
-                callback_data="platform_iphone",
+                callback_data="platform_iphone"
             )
         ],
         [
             InlineKeyboardButton(
                 text="🌐 Все платформы",
-                callback_data="platform_all",
+                callback_data="platform_all"
             )
         ],
     ]
 
-    return InlineKeyboardMarkup(
-        inline_keyboard=keyboard
-    )
+    return InlineKeyboardMarkup(inline_keyboard=keyboard)
