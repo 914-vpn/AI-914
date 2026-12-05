@@ -1,6 +1,6 @@
 
-import re
 import os
+import re
 
 
 def split_text(text, limit=4000):
@@ -29,8 +29,11 @@ def split_text(text, limit=4000):
 
 
 def safe_filename(name, default="AI_914_file"):
-    """Удаляет запрещённые символы из имени файла."""
-    name = re.sub(r'[\\/:*?"<>|]', "", str(name))
+    name = re.sub(
+        r'[\\/:*?"<>|]',
+        "",
+        str(name),
+    )
     name = re.sub(r"\s+", "_", name.strip())
     name = name[:60]
 
@@ -38,12 +41,9 @@ def safe_filename(name, default="AI_914_file"):
 
 
 def get_file_extension(filename):
-    """Возвращает расширение файла."""
     return os.path.splitext(filename)[1].lower()
 
 
 def is_allowed_file(filename, allowed_extensions):
-    """Проверяет допустимое расширение файла."""
     extension = get_file_extension(filename)
-
     return extension in allowed_extensions
