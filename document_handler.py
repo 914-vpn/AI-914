@@ -9,9 +9,8 @@ from documents import (
 
 
 def safe_filename(title):
-    title = re.sub(r'[\\/:*?"<>|]', "", title)
+    title = re.sub(r'[\\/:*?"<>|]', "", str(title or ""))
     title = title.strip().replace(" ", "_")
-
     return title[:60] or "AI_914_document"
 
 
@@ -37,17 +36,17 @@ def create_user_document(title, content, file_type="docx"):
             "filename": os.path.basename(path),
         }
 
-    except Exception as error:
+    except Exception:
         return {
             "success": False,
-            "error": str(error),
+            "error": "Не удалось создать документ.",
         }
 
 
 def create_user_presentation(title, slides):
     title = safe_filename(title)
 
-    if not slides:
+    if not isinstance(slides, list) or not slides:
         return {
             "success": False,
             "error": "В презентации должен быть хотя бы один слайд.",
@@ -62,8 +61,8 @@ def create_user_presentation(title, slides):
             "filename": os.path.basename(path),
         }
 
-    except Exception as error:
+    except Exception:
         return {
             "success": False,
-            "error": str(error),
+            "error": "Не удалось создать презентацию.",
         }
