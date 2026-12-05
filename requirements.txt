@@ -1,10 +1,11 @@
 
 aiogram==3.22.0
-aiohttp
-python-dotenv
-aiosqlite
-Pillow
-python-docx
-python-pptx
-reportlab
-openpyxl
+aiohttp==3.12.15
+python-dotenv==1.1.1
+aiosqlite==0.21.0
+Pillow==11.3.0
+python-docx==1.2.0
+python-pptx==1.0.2
+reportlab==4.4.3
+openpyxl==3.1.5
+
