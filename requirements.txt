@@ -1,0 +1,10 @@
+
+aiogram==3.22.0
+aiohttp
+python-dotenv
+aiosqlite
+Pillow
+python-docx
+python-pptx
+reportlab
+openpyxl
