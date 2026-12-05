@@ -35,6 +35,14 @@ async def init_database():
             )
         """)
 
+        await db.execute("""
+            UPDATE users
+            SET selected_model = 'chatgpt'
+            WHERE selected_model IS NULL
+               OR selected_model = ''
+               OR selected_model = 'openrouter/free'
+        """)
+
         await db.commit()
 
 
@@ -55,7 +63,7 @@ async def get_user(user_id):
     async with aiosqlite.connect(DATABASE_PATH) as db:
         cursor = await db.execute(
             "SELECT * FROM users WHERE user_id = ?",
-            (user_id,)
+            (user_id,),
         )
         return await cursor.fetchone()
 
@@ -64,7 +72,7 @@ async def set_model(user_id, model):
     async with aiosqlite.connect(DATABASE_PATH) as db:
         await db.execute(
             "UPDATE users SET selected_model = ? WHERE user_id = ?",
-            (model, user_id)
+            (model, user_id),
         )
         await db.commit()
 
@@ -75,7 +83,6 @@ async def save_message(user_id, role, content):
             INSERT INTO messages (user_id, role, content)
             VALUES (?, ?, ?)
         """, (user_id, role, content))
-
         await db.commit()
 
 
@@ -97,7 +104,7 @@ async def clear_history(user_id):
     async with aiosqlite.connect(DATABASE_PATH) as db:
         await db.execute(
             "DELETE FROM messages WHERE user_id = ?",
-            (user_id,)
+            (user_id,),
         )
         await db.commit()
 
@@ -108,7 +115,6 @@ async def save_memory(user_id, memory):
             INSERT INTO memories (user_id, memory)
             VALUES (?, ?)
         """, (user_id, memory))
-
         await db.commit()
 
 
@@ -130,6 +136,6 @@ async def clear_memories(user_id):
     async with aiosqlite.connect(DATABASE_PATH) as db:
         await db.execute(
             "DELETE FROM memories WHERE user_id = ?",
-            (user_id,)
+            (user_id,),
         )
         await db.commit()
