@@ -1,76 +1,73 @@
 
 from database import (
-    save_memory,
-    get_memories,
-    clear_memories,
     save_message,
     get_history,
     clear_history,
+    save_memory,
+    get_memories,
+    clear_memories,
 )
 
 
-async def remember(user_id, information):
-    information = information.strip()
-
-    if not information:
+async def remember(user_id, text):
+    if not text or not text.strip():
         return False
 
-    await save_memory(user_id, information)
+    await save_memory(user_id, text.strip())
     return True
 
 
 async def recall(user_id):
-    memories = await get_memories(user_id)
-
-    if not memories:
-        return "Пока ничего не сохранено."
-
-    return "\n".join(
-        f"• {memory}"
-        for memory in memories
-    )
+    return await get_memories(user_id)
 
 
-async def forget_all(user_id):
+async def forget(user_id):
     await clear_memories(user_id)
-    return "Сохранённая память очищена."
+    return True
 
 
-async def add_to_history(user_id, role, content):
+async def save_chat_message(user_id, role, content):
+    if not content:
+        return False
+
     await save_message(user_id, role, content)
+    return True
 
 
-async def get_user_history(user_id, limit=20):
+async def get_chat_history(user_id, limit=20):
     return await get_history(user_id, limit)
 
 
-async def reset_history(user_id):
+async def clear_chat_history(user_id):
     await clear_history(user_id)
-    return "История переписки очищена."
+    return True
 
 
 async def build_context(user_id, limit=20):
-    history = await get_history(user_id, limit)
-    memories = await get_memories(user_id)
+    memories = await recall(user_id)
+    history = await get_chat_history(user_id, limit)
 
     context = []
 
     if memories:
-        memory_text = "\n".join(memories)
+        memory_text = "\n".join(
+            f"- {item}" for item in memories
+        )
 
         context.append({
             "role": "system",
             "content": (
-                "Полезная информация, сохранённая о пользователе:\n"
+                "Полезная информация из памяти пользователя:\n"
                 + memory_text
             ),
         })
 
-    for role, content in history:
-        if role in ("user", "assistant"):
-            context.append({
-                "role": role,
-                "content": content,
-            })
+    context.extend([
+        {
+            "role": role,
+            "content": content,
+        }
+        for role, content in history
+    ])
 
     return context
