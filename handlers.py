@@ -1,6 +1,4 @@
 
-import os
-
 from aiogram import Router, F
 from aiogram.filters import CommandStart, Command
 from aiogram.types import Message, CallbackQuery, FSInputFile
@@ -14,6 +12,7 @@ from keyboards import (
 
 from models import get_available_models
 from database import save_user, set_model, get_user
+
 from memory import (
     remember,
     recall,
@@ -22,6 +21,7 @@ from memory import (
     save_chat_message,
     clear_chat_history,
 )
+
 from ai import generate_response
 from homework import process_homework
 from apps import smart_game_search, format_app_results
@@ -48,9 +48,8 @@ async def get_selected_model(user_id):
     user = await get_user(user_id)
 
     model_id = user[3] if user else "chatgpt"
-    models = get_available_models()
 
-    if model_id not in models:
+    if model_id not in get_available_models():
         model_id = "chatgpt"
 
     return model_id
@@ -136,6 +135,7 @@ async def homework_menu_handler(callback: CallbackQuery):
 @router.callback_query(F.data.startswith("hw_"))
 async def homework_mode_handler(callback: CallbackQuery):
     mode = callback.data.replace("hw_", "")
+
     user_modes[callback.from_user.id] = f"homework:{mode}"
 
     await callback.message.answer(
@@ -149,9 +149,7 @@ async def images_menu(callback: CallbackQuery):
     user_modes[callback.from_user.id] = "images"
 
     await callback.message.answer(
-        "🎨 Опиши изображение, которое хочешь создать.\n\n"
-        "Например: «Футуристический город в космосе, "
-        "неоновые фиолетовые здания»."
+        "🎨 Опиши изображение, которое хочешь создать."
     )
     await callback.answer()
 
@@ -220,6 +218,7 @@ async def choose_model(callback: CallbackQuery):
     await set_model(callback.from_user.id, model_id)
 
     await callback.answer("Модель выбрана!")
+
     await callback.message.answer(
         f"Теперь используется модель: {models[model_id]['name']}"
     )
@@ -276,8 +275,8 @@ async def photo_handler(message: Message):
             model_id=model_id,
         )
 
-        await status.delete()
         await send_long_message(message, answer)
+        await status.delete()
 
     except Exception:
         await status.edit_text(
@@ -312,20 +311,24 @@ async def text_handler(message: Message):
             result = await create_user_image(user_text)
 
             if not result.get("success"):
-                await status.edit_text(result.get("error", "Не удалось создать изображение."))
+                await status.edit_text(
+                    result.get("error", "Не удалось создать изображение.")
+                )
                 return
 
             image_bytes = await download_image(result.get("url"))
 
             if not image_bytes:
-                await status.edit_text("Не удалось загрузить готовое изображение.")
+                await status.edit_text(
+                    "Не удалось загрузить готовое изображение."
+                )
                 return
 
-            await status.delete()
             await message.answer_photo(
                 photo=image_bytes,
                 caption="👑 AI 914 — твоё изображение готово!",
             )
+            await status.delete()
 
         except Exception:
             await status.edit_text("Ошибка генерации изображения.")
@@ -336,20 +339,24 @@ async def text_handler(message: Message):
         status = await message.answer("🔎 Ищу подходящие варианты...")
 
         try:
-            platform = user_platforms.get(user_id, "all")
             model_id = await get_selected_model(user_id)
 
             result = await smart_game_search(
                 query=user_text,
-                platform=platform,
+                platform=user_platforms.get(user_id, "all"),
                 model_id=model_id,
             )
 
+            await send_long_message(
+                message,
+                format_app_results(result),
+            )
             await status.delete()
-            await send_long_message(message, format_app_results(result))
 
         except Exception:
-            await status.edit_text("Не удалось выполнить поиск. Попробуй ещё раз.")
+            await status.edit_text(
+                "Не удалось выполнить поиск. Попробуй ещё раз."
+            )
 
         return
 
@@ -374,7 +381,9 @@ async def text_handler(message: Message):
             )
 
             if not content or content.startswith("Ошибка"):
-                await status.edit_text(content or "Не удалось подготовить текст.")
+                await status.edit_text(
+                    content or "Не удалось подготовить текст."
+                )
                 return
 
             result = create_user_document(
@@ -387,14 +396,19 @@ async def text_handler(message: Message):
                 await status.edit_text(result["error"])
                 return
 
-            await status.delete()
             await message.answer_document(
-                FSInputFile(result["path"], filename=result["filename"]),
+                FSInputFile(
+                    result["path"],
+                    filename=result["filename"],
+                ),
                 caption="👑 Твой документ готов!",
             )
+            await status.delete()
 
         except Exception:
-            await status.edit_text("Не удалось создать документ. Попробуй ещё раз.")
+            await status.edit_text(
+                "Не удалось создать документ. Попробуй ещё раз."
+            )
 
         return
 
@@ -424,8 +438,10 @@ async def text_handler(message: Message):
             await save_chat_message(user_id, "user", user_text)
             await save_chat_message(user_id, "assistant", answer)
 
-        await status.delete()
         await send_long_message(message, answer)
+        await status.delete()
 
     except Exception:
-        await status.edit_text("Произошла ошибка. Попробуй ещё раз.")
+        await status.edit_text(
+            "Произошла ошибка. Попробуй ещё раз."
+        )
