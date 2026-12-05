@@ -1,7 +1,9 @@
 
+import os
+
 from aiogram import Router, F
 from aiogram.filters import CommandStart, Command
-from aiogram.types import Message, CallbackQuery
+from aiogram.types import Message, CallbackQuery, FSInputFile
 
 from keyboards import (
     main_menu,
@@ -23,6 +25,7 @@ from memory import (
 from ai import generate_response
 from homework import process_homework
 from apps import smart_game_search, format_app_results
+from document_handler import create_user_document
 from utils import split_text
 
 router = Router()
@@ -135,8 +138,7 @@ async def homework_mode_handler(callback: CallbackQuery):
     user_modes[callback.from_user.id] = f"homework:{mode}"
 
     await callback.message.answer(
-        "Теперь отправь фотографию задания "
-        "или напиши его текстом."
+        "Отправь фотографию задания или напиши его текстом."
     )
     await callback.answer()
 
@@ -146,8 +148,8 @@ async def images_menu(callback: CallbackQuery):
     user_modes[callback.from_user.id] = "images"
 
     await callback.message.answer(
-        "🎨 Генерация изображений пока не подключена. "
-        "Сначала необходимо настроить совместимый API."
+        "🎨 Генерация изображений пока не подключена.\n"
+        "Сначала необходимо настроить API генерации."
     )
     await callback.answer()
 
@@ -157,7 +159,8 @@ async def documents_menu(callback: CallbackQuery):
     user_modes[callback.from_user.id] = "documents"
 
     await callback.message.answer(
-        "📄 Создание документов пока подключается."
+        "📄 Опиши документ, который нужно создать.\n\n"
+        "Например: «Сделай доклад о космосе на 2 страницы»."
     )
     await callback.answer()
 
@@ -204,10 +207,7 @@ async def choose_model(callback: CallbackQuery):
     models = get_available_models()
 
     if model_id not in models:
-        await callback.answer(
-            "Модель недоступна.",
-            show_alert=True,
-        )
+        await callback.answer("Модель недоступна.", show_alert=True)
         return
 
     await save_user(
@@ -219,7 +219,6 @@ async def choose_model(callback: CallbackQuery):
     await set_model(callback.from_user.id, model_id)
 
     await callback.answer("Модель выбрана!")
-
     await callback.message.answer(
         f"Теперь используется модель: {models[model_id]['name']}"
     )
@@ -237,10 +236,8 @@ async def choose_platform(callback: CallbackQuery):
     user_modes[callback.from_user.id] = "apps"
 
     await callback.message.answer(
-        "Отлично! Теперь напиши название игры "
-        "или опиши её своими словами."
+        "Теперь напиши название игры или опиши её своими словами."
     )
-
     await callback.answer()
 
 
@@ -251,8 +248,7 @@ async def photo_handler(message: Message):
 
     if not mode.startswith("homework:"):
         await message.answer(
-            "Фотографии заданий принимаются в разделе «Домашка». "
-            "Сначала открой этот раздел."
+            "Фотографии заданий принимаются в разделе «Домашка»."
         )
         return
 
@@ -261,15 +257,11 @@ async def photo_handler(message: Message):
     try:
         photo = message.photo[-1]
         file = await message.bot.get_file(photo.file_id)
-        downloaded = await message.bot.download_file(
-            file.file_path
-        )
+        downloaded = await message.bot.download_file(file.file_path)
         image_bytes = downloaded.read()
 
         if len(image_bytes) > 10 * 1024 * 1024:
-            await status.edit_text(
-                "Фотография слишком большая. Максимум — 10 МБ."
-            )
+            await status.edit_text("Фотография слишком большая. Максимум — 10 МБ.")
             return
 
         model_id = await get_selected_model(user_id)
@@ -286,8 +278,7 @@ async def photo_handler(message: Message):
 
     except Exception:
         await status.edit_text(
-            "Не удалось обработать фотографию. "
-            "Попробуй отправить её ещё раз."
+            "Не удалось обработать фотографию. Попробуй ещё раз."
         )
 
 
@@ -308,22 +299,20 @@ async def text_handler(message: Message):
             await remember(user_id, information)
             await message.answer("🧠 Сохранил в твою память.")
         else:
-            await message.answer(
-                "Напиши, что именно нужно запомнить."
-            )
+            await message.answer("Напиши, что именно нужно запомнить.")
         return
 
     if mode == "apps":
-        status = await message.answer(
-            "🔎 Ищу подходящие варианты..."
-        )
+        status = await message.answer("🔎 Ищу подходящие варианты...")
 
         try:
             platform = user_platforms.get(user_id, "all")
+            model_id = await get_selected_model(user_id)
 
             result = await smart_game_search(
                 query=user_text,
                 platform=platform,
+                model_id=model_id,
             )
 
             await status.delete()
@@ -333,9 +322,53 @@ async def text_handler(message: Message):
             )
 
         except Exception:
-            await status.edit_text(
-                "Не удалось выполнить поиск. Попробуй ещё раз."
+            await status.edit_text("Не удалось выполнить поиск. Попробуй ещё раз.")
+
+        return
+
+    if mode == "documents":
+        status = await message.answer("📄 Подготавливаю документ...")
+
+        try:
+            model_id = await get_selected_model(user_id)
+
+            content = await generate_response(
+                messages=[
+                    {
+                        "role": "user",
+                        "content": (
+                            "Подготовь готовый документ по запросу. "
+                            "Пиши структурированно, с заголовками.\n\n"
+                            + user_text
+                        ),
+                    }
+                ],
+                model_id=model_id,
             )
+
+            if not content or content.startswith("Ошибка"):
+                await status.edit_text(content or "Не удалось подготовить текст.")
+                return
+
+            result = create_user_document(
+                title="AI_914_document",
+                content=content,
+                file_type="docx",
+            )
+
+            if not result["success"]:
+                await status.edit_text(result["error"])
+                return
+
+            await status.delete()
+
+            await message.answer_document(
+                FSInputFile(result["path"], filename=result["filename"]),
+                caption="👑 Твой документ готов!",
+            )
+
+        except Exception:
+            await status.edit_text("Не удалось создать документ. Попробуй ещё раз.")
 
         return
 
@@ -362,22 +395,11 @@ async def text_handler(message: Message):
                 model_id=model_id,
             )
 
-            await save_chat_message(
-                user_id,
-                "user",
-                user_text,
-            )
-
-            await save_chat_message(
-                user_id,
-                "assistant",
-                answer,
-            )
+            await save_chat_message(user_id, "user", user_text)
+            await save_chat_message(user_id, "assistant", answer)
 
         await status.delete()
         await send_long_message(message, answer)
 
     except Exception:
-        await status.edit_text(
-            "Произошла ошибка. Попробуй ещё раз."
-        )
+        await status.edit_text("Произошла ошибка. Попробуй ещё раз.")
